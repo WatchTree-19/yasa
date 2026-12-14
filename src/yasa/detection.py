@@ -1732,17 +1732,20 @@ def sw_detect(
         previous_pos_zc = zero_crossings[pos_sorted - 1] - idx_pos_peaks
         following_pos_zc = zero_crossings[pos_sorted] - idx_pos_peaks
 
-        # Duration of the negative and positive phases, in seconds
-        neg_phase_dur = (np.abs(previous_neg_zc) + following_neg_zc) / sf
-        pos_phase_dur = (np.abs(previous_pos_zc) + following_pos_zc) / sf
+        # Duration of the negative and positive phases, in samples and in seconds
+        neg_phase_len = np.abs(previous_neg_zc) + following_neg_zc
+        pos_phase_len = np.abs(previous_pos_zc) + following_pos_zc
+        neg_phase_dur = neg_phase_len / sf
+        pos_phase_dur = pos_phase_len / sf
 
         # We now compute a set of metrics
         sw_start = (idx_neg_peaks + previous_neg_zc) / sf
         sw_end = (idx_pos_peaks + following_pos_zc) / sf
-        # This should be the same as `sw_dur = pos_phase_dur + neg_phase_dur`
         # We round to avoid floating point errr (e.g. 1.9000000002)
         sw_dur = (sw_end - sw_start).round(4)
-        sw_dur_both_phase = (pos_phase_dur + neg_phase_dur).round(4)
+        # This should be the same as `pos_phase_len + neg_phase_len`. It is compared in samples
+        # because two equal durations in seconds can round to different values.
+        sw_len = (idx_pos_peaks + following_pos_zc) - (idx_neg_peaks + previous_neg_zc)
         sw_midcrossing = (idx_neg_peaks + following_neg_zc) / sf
         sw_idx_neg = idx_neg_peaks / sf  # Location of negative peak
         # Slope between peak trough and midcrossing.
@@ -1757,7 +1760,7 @@ def sw_detect(
                 previous_pos_zc != 0,
                 following_pos_zc != 0,
                 # Duration criteria
-                sw_dur == sw_dur_both_phase,  # dur = negative + positive
+                sw_len == neg_phase_len + pos_phase_len,  # dur = negative + positive
                 sw_dur <= dur_neg[1] + dur_pos[1],  # dur < max(neg) + max(pos)
                 sw_dur >= dur_neg[0] + dur_pos[0],  # dur > min(neg) + min(pos)
                 neg_phase_dur > dur_neg[0],

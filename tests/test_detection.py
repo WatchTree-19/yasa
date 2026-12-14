@@ -493,6 +493,14 @@ def test_sw_2d(sw_n3):
     pd.testing.assert_frame_equal(sw_2d.summary(), sw_detect(sw_n3.data, sf).summary())
 
 
+def test_sw_duration_rounding():
+    """Slow-waves are not lost to rounding at sampling rates such as 160 Hz."""
+    t = np.arange(0, 120, 1 / 160)
+    sw = sw_detect(60 * np.sin(2 * np.pi * 0.83 * t), 160)
+    # 99 full cycles, the first or last of which can be cut by the edges of the data
+    assert len(sw.summary()) >= 98
+
+
 def test_sw_include_not_in_hypno(sw_n3):
     """No values in hypno intersect with include."""
     with pytest.raises(AssertionError):
