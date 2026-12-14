@@ -643,6 +643,22 @@ class TestGetConfusionMatrixProportional:
         np.testing.assert_allclose(valid["ci_lower"], valid["mean"])
         np.testing.assert_allclose(valid["ci_upper"], valid["mean"])
 
+    def test_bca_ties_symmetric(self):
+        # Half of the nights have every WAKE epoch scored as N1, the others none. The WAKE-WAKE and
+        # WAKE-N1 cells sum to 100 in every night, so their intervals must mirror each other, even
+        # though many bootstrap means are exactly equal to the observed mean.
+        ref = [Hypnogram(["WAKE"] * 4 + ["N2"] * 4, n_stages=5, scorer="A") for _ in range(20)]
+        obs = [
+            Hypnogram([stage] * 4 + ["N2"] * 4, n_stages=5, scorer="B")
+            for stage in ["WAKE", "N1"] * 10
+        ]
+        out = EpochByEpochAgreement(ref, obs).get_confusion_matrix_proportional(
+            bootstrap_kwargs={"rng": 0}
+        )
+        wake, n1 = out.loc[("WAKE", "WAKE")], out.loc[("WAKE", "N1")]
+        np.testing.assert_allclose(wake["ci_lower"], 100 - n1["ci_upper"])
+        np.testing.assert_allclose(wake["ci_upper"], 100 - n1["ci_lower"])
+
     def test_boot_ci_matches_manual_basic_bootstrap(self, ebe):
         # Re-implement the basic participant bootstrap by hand with the same rng
         n_resamples = 100

@@ -843,8 +843,8 @@ class EpochByEpochAgreement:
             Number of bootstrap resamples.
         method : {"BCa", "basic", "percentile"}
             Bootstrap interval method. ``"BCa"`` is the bias-corrected and accelerated method of
-            Efron (1987); columns whose bootstrap distribution is degenerate (constant) fall back
-            to plain percentiles, which then equal the constant value.
+            Efron (1987); for columns whose bootstrap distribution is degenerate (constant), both
+            limits equal the constant value.
         rng : :py:class:`numpy.random.Generator`
 
         Returns
@@ -862,8 +862,10 @@ class EpochByEpochAgreement:
         alpha = (1 - confidence) / 2
         if method == "BCa":
             n_boot_valid = np.sum(~np.isnan(boot_means), axis=0)
-            # Bias-correction z0: normal quantile of the fraction of replicates below the estimate
-            z0 = sps.norm.ppf(np.sum(boot_means < mean, axis=0) / n_boot_valid)
+            # Bias-correction z0: normal quantile of the fraction of replicates below the estimate,
+            # counting ties as half (as in scipy.stats.bootstrap)
+            n_below = np.sum(boot_means < mean, axis=0) + np.sum(boot_means <= mean, axis=0)
+            z0 = sps.norm.ppf(n_below / (2 * n_boot_valid))
             # Acceleration a: skewness of the leave-one-session-out (jackknife) estimates, computed
             # over the sessions where the column is defined
             jack = (np.nansum(arr2d, axis=0) - arr2d) / (n_valid - 1)
@@ -875,8 +877,7 @@ class EpochByEpochAgreement:
             z_lo, z_hi = sps.norm.ppf(alpha), sps.norm.ppf(1 - alpha)
             q_lo = sps.norm.cdf(z0 + (z0 + z_lo) / (1 - a * (z0 + z_lo)))
             q_hi = sps.norm.cdf(z0 + (z0 + z_hi) / (1 - a * (z0 + z_hi)))
-            # Degenerate columns (constant bootstrap distribution -> z0 infinite) fall back to
-            # plain percentiles, which are then equal to the constant value.
+            # Columns without a finite z0 fall back to plain percentiles.
             degenerate = ~np.isfinite(z0) | ~np.isfinite(q_lo) | ~np.isfinite(q_hi)
             q_lo = np.where(degenerate, alpha, q_lo)
             q_hi = np.where(degenerate, 1 - alpha, q_hi)
